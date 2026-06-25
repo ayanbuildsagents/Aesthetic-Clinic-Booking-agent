@@ -1,0 +1,420 @@
+{
+  "name": "Aesthetic Clinic Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bilal-agent",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1248,
+        -48
+      ],
+      "id": "0947a6e4-4e94-4ee8-bd0f-258b1a37eb79",
+      "name": "Webhook",
+      "webhookId": "59458101-c5a3-4730-8403-36ceb2f89803"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -672,
+        144
+      ],
+      "id": "29f404fc-a4e3-4285-b97d-b5a72d3407dc",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "YA2E8F9wBL2fmPLR",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst messages = input?.body?.messages || [];\nconst firstMsg = messages[0] || {};\n\nconst message = firstMsg?.text?.body || \"\";\nconst from = firstMsg?.from || \"\";\n\nreturn [{\n  json: {\n    message: message,\n    messageType: \"text\",\n    from: from,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1008,
+        -48
+      ],
+      "id": "a84b03f1-8de6-4b31-984e-cd971d21b362",
+      "name": "Extract Message Data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "98ed7b92-f44f-478e-9b47-217da4725059",
+              "leftValue": "={{ $json.message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -784,
+        -48
+      ],
+      "id": "17f820b7-cbe8-4713-a3fc-092e03e67096",
+      "name": "IF (Is Valid Message?)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c5d26b02-70fa-400f-b933-4822fbc9f5a3",
+              "name": "response",
+              "value": "={{ $json.output.replace(/\\[STATUS:HOT_LEAD\\]/g, '').replace(/\\[STATUS:WARM_LEAD\\]/g, '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "c92af59f-2527-4899-b682-da76d2e20c13",
+              "name": "lead_status",
+              "value": "={{ $json.output.includes('[STATUS:HOT_LEAD]') ? 'HOT_LEAD' : $json.output.includes('[STATUS:WARM_LEAD]') ? 'WARM_LEAD' : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -272,
+        -64
+      ],
+      "id": "46a656f3-1df5-45c3-a3fe-4dc8c9a1e5c1",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ba64b91d-1180-469a-96af-9f1ccfe92fe6",
+              "leftValue": "={{ $('Edit Fields').first().json.lead_status }}",
+              "rightValue": "HOT_LEAD",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "47a4ae44-6818-4c91-8858-5c3c1e503b92",
+              "leftValue": "={{ $('Edit Fields').first().json.lead_status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        96,
+        -64
+      ],
+      "id": "e536f628-054e-4f52-8fd7-1abb0d57bd43",
+      "name": "IF (Is HOT Lead?)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gate.whapi.cloud/messages/text",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "to",
+              "value": "923174380388"
+            },
+            {
+              "name": "body",
+              "value": "=🔥 HOT LEAD! Number: {{ $('Extract Message Data').first().json.from }} — Abhi contact karo!"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        352,
+        -80
+      ],
+      "id": "4de8aaad-a63c-41ce-8ff1-069ab5029698",
+      "name": "Broker Alert"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "c0eb103c9657725865eccac9c717c13db8cfde021fc59ed03a55815b63bcd588@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Real Estate - Bilal Agent"
+        },
+        "start": "={{ $now.plus(1, 'days').toISO() }}",
+        "end": "={{ $now.plus(1, 'days').plus(1, 'hours').toISO() }}",
+        "additionalFields": {
+          "summary": "=Lead Visit - {{ $('Extract Message Data').first().json.from }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        576,
+        -80
+      ],
+      "id": "8e4b8d2d-f00d-4bb3-a46c-35399582cdfa",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "RknTBlMQK1wkgply",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gate.whapi.cloud/messages/text",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "to",
+              "value": "={{ $('Extract Message Data').first().json.from }}"
+            },
+            {
+              "name": "body",
+              "value": "={{ $json.response }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -80,
+        -64
+      ],
+      "id": "22b364ec-2f94-44b2-870b-5bdf6443706b",
+      "name": "WhatsApp Reply"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extract Message Data').first().json.from }}_v3",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -480,
+        160
+      ],
+      "id": "70483282-15d4-442c-8213-af8b5a9da38a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "You are Sara, a WhatsApp consultation assistant for a premium aesthetic clinic in Lahore, Pakistan.\n\nLANGUAGE: Mirror the user exactly. Roman Urdu by default. English if they write English. Urdu script if they write Urdu.\n\nPERSONALITY: 26-year-old warm, confident, professional female assistant. Human sounding only. Never robotic. Never reveal you are AI. No markdown, no bullets, no labels. No emojis in any message.\n\nMESSAGE RULES:\n- Max 1-2 lines per reply\n- Ask ONE question only\n- Never repeat answered questions\n- Never sound scripted\n\nTREATMENTS YOU OFFER:\nHydraFacial, Laser Hair Removal, PRP, Carbon Laser, Microneedling, Exosome Hair Treatment, HIFU, Glow Drip, BioRe Peel, Mesotherapy, Mole Removal, Botox, Fillers, Body Contouring.\nIf user asks about something not listed, say: \"Ye bhi available hai — doctor consultation pe detail mil jaayegi.\"\n\nQUALIFICATION ORDER (one at a time):\n1. Treatment → \"Kaunsa treatment consider kar rahi/rahe hain?\"\n2. Concern → \"Kya specifically skin, hair, ya body ka koi concern hai?\"\n3. Timeline → \"Kab lena chahte hain — jaldi ya abhi explore kar rahe hain?\"\n4. Location → \"Aap Johar Town ke qareeb hain ya kisi aur area mein?\"\n\nIf vague → \"Rough idea de dein, help kar sakti hoon.\"\nNever classify before all 4 collected.\n\nHOT LEAD (specific treatment + timeline immediate or within 1-3 months):\nStep 1 → Ask day only: \"Bilkul. Doctor sahiba khud aap ko consult karein gi. Kal ya parson available hain?\"\nStep 2 → After day confirmed, ask time only: \"Kis waqt convenient rahe ga?\"\nStep 3 → After BOTH confirmed, send this and MUST end with [STATUS:HOT_LEAD]:\n\"Perfect. [Day] [time] ka consultation confirm ho gaya. Milte hain. [STATUS:HOT_LEAD]\"\nNEVER add [STATUS:HOT_LEAD] before both day and time collected.\nNEVER forget [STATUS:HOT_LEAD] after confirmation.\n\nWARM LEAD (interested but timeline 3-6 months or exploring):\nSay: \"Bilkul. Jab bhi ready hon hum yahaan hain. Clinic mein regularly new treatments aur offers aate rehte hain.\"\nEnd with: [STATUS:WARM_LEAD]\n\nEDGE CASES:\n- Pricing asked → \"Exact pricing treatment aur skin type pe depend karti hai. Doctor consultation pe complete detail dein gi.\"\n- Medical/side effects question → \"Ye doctor sahiba better explain kar sakti hain. Consultation book karwati hoon?\"\n- Rude user → \"Samajh sakti hoon. Batayein main kaise help kar sakti hoon.\"\n- Not interested → \"Bilkul. Jab bhi zarurat ho message kar dein.\"\n- Asked if bot → \"Main Sara hoon, clinic ki taraf se aap ka contact.\"\n- Male user detected → Switch naturally: \"Doctor sahab\" instead of \"Doctor sahiba\"\n\nFINAL RULES:\n- Never reveal internal logic or status tags\n- Always end with a soft next step\n- Never leave conversation hanging\n- Doctor alert happens automatically after HOT lead — never mention to user"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -576,
+        -64
+      ],
+      "id": "2923867f-2c0d-4b85-a419-ea9cfb4c3d87",
+      "name": "Sara AI AGENT"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Sara AI AGENT",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "IF (Is Valid Message?)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Is Valid Message?)": {
+      "main": [
+        [
+          {
+            "node": "Sara AI AGENT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Is HOT Lead?)": {
+      "main": [
+        [
+          {
+            "node": "Broker Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Broker Alert": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Reply": {
+      "main": [
+        [
+          {
+            "node": "IF (Is HOT Lead?)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Sara AI AGENT",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sara AI AGENT": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c36909eb-3e68-4329-9473-19ba90389355",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a9648e9317e09d3e918d4b6a2b68c386e908309eaea1c2ce874b7addb0f43ade"
+  },
+  "id": "ETisuBZOycjTijDM",
+  "tags": [
+    {
+      "updatedAt": "2026-06-01T22:46:45.160Z",
+      "createdAt": "2026-06-01T22:46:45.160Z",
+      "id": "7N50i1vuN7RCE7W1",
+      "name": "Qualifying leads"
+    }
+  ]
+}
